@@ -1,91 +1,97 @@
-# 🌙 Zippto Night Owl Analytics | Power BI Project
+
+# 🌙 Zippto Night Owl Analytics
+
+### Are late-night orders making or losing money?
+
+An end-to-end data analytics project evaluating the financial and operational performance of Night Owl delivery for a 10-minute grocery delivery platform.
+
+**Live Dashboard:** https://zippto-night-owl-analytics.streamlit.app/
+
+**GitHub Repository:** https://github.com/Swapnil112234/Zippto-Night-Owl-Analytics
+
+---
 
 ## 📌 Project Overview
 
-This project analyzes Zippto, a 10-minute grocery delivery platform, with a focus on evaluating its Night Owl delivery operations.
+Zippto is a quick-commerce grocery delivery platform operating across four cities.
 
-Using over **300K order records across 16 weeks**, this project explores business performance, customer behavior, delivery efficiency, and the impact of introducing night-time delivery services.
+This project analyzes more than 300K order records across 16 weeks to evaluate whether late-night delivery operations create sustainable business value.
 
-The goal is to transform raw data into meaningful insights and help businesses make data-driven decisions through an interactive Power BI dashboard.
+The analysis focuses on comparing night and daytime performance, understanding unit economics, evaluating customer behavior, and measuring the impact of the Night Owl service launch.
 
-## 🎯 Project Objectives
+- **Night delivery window:** 00:00–04:00 IST
+- **Launch date:** 28 September 2026
+- **Cities:** Bengaluru, Hyderabad, Mumbai and Gurugram
 
-- Analyze overall order performance and business growth.
-- Compare night-time and day-time delivery performance.
-- Evaluate city-wise sales and Net GMV.
-- Analyze Average Order Value (AOV).
-- Measure contribution margin and operational costs.
-- Understand customer repeat purchase behavior.
-- Evaluate delivery performance and refund rates.
-- Analyze the impact of the Night Owl service launch.
+## 🎯 Business Objectives
 
-## 🛠️ Technologies Used
+- Evaluate night versus day order performance.
+- Calculate Net GMV and Average Order Value.
+- Analyze contribution margin and operating costs.
+- Identify city-level profitability differences.
+- Measure repeat customer behavior.
+- Evaluate delivery reliability and refunds.
+- Analyze experiment results and business impact.
+- Provide recommendations for business decision-making.
 
-- **Microsoft Power BI** – Dashboard development and data visualization.
-- **Power Query** – Data cleaning and transformation.
-- **DAX** – Measures, calculated columns, and KPI calculations.
-- **Microsoft Excel / CSV** – Dataset inspection and preparation.
+## 🛠️ Technologies
 
-## 📊 Project Details
+- Python
+- Pandas
+- Streamlit
+- Microsoft Power BI
+- Power Query
+- DAX
+- Parquet
+- Git and GitHub
 
-| Detail | Description |
+## 📊 Live Dashboard
+
+Explore the interactive dashboard:
+
+**https://zippto-night-owl-analytics.streamlit.app/**
+
+Dashboard features:
+
+- Delivered orders
+- Net GMV
+- Average Order Value
+- Margin per order
+- Customer repeat rate
+- On-time delivery percentage
+- Night versus day comparison
+- Weekly order trends
+- City-wise margin analysis
+- City, hour band, week and experiment filters
+- Store-level drill-down
+
+## 📁 Project Deliverables
+
+| Module | Deliverable |
 |---|---|
-| Project | Zippto Night Owl Analytics |
-| Industry | Quick Commerce / Grocery Delivery |
-| Dataset | 300K+ order records |
-| Time Period | 16 Weeks |
-| Cities | Bengaluru, Hyderabad, Mumbai, Gurugram |
-| Night Delivery Launch | 28 September 2026 |
-| Dashboard Tool | Microsoft Power BI |
+| M1 | [Data Quality Report](M1_Data_Quality.pdf) |
+| M2 | [Unit Economics Analysis](M2_Unit_Economics.pdf) |
+| M3 | [12 Business Questions and Answers](M3_12_Questions.pdf) |
+| M4 | [Experiment Analysis](M4_Experiment.pdf) |
+| M5 | [Dashboard Documentation](M5_Dashboard.pdf) |
+| M6 | [CFO Memo](M6_CFO_Memo.pdf) |
+| M7 | [AI Judgment](M7_AI_Judgment.pdf) |
 
-## 🌙 Night Owl Analysis
+Additional analysis:
 
-The analysis compares two delivery periods:
-
-- **Night:** 12:00 AM – 3:59 AM
-- **Day:** 4:00 AM – 11:59 PM
-
-Night delivery operations were introduced from 28 September 2026. The analysis evaluates performance before and after this launch where applicable.
-
-## 📈 Dashboard Features
-
-The interactive dashboard focuses on:
-
-1. Delivered Orders
-2. Net GMV
-3. Night Order Share
-4. Night and Day Average Order Value
-5. Night and Day Contribution Margin
-6. Customer Repeat Rate
-7. Night vs. Day Order Trends
-8. City-wise Order Performance
-9. Night Orders by Hour
-10. Order Distribution by Delivery Period
+- [12 Questions, Answers and Queries](Zippto_12_Questions_Answers_and_Queries.md)
 
 ## 🧹 Data Preparation
 
-The data preparation process included:
+The project includes data preparation steps covering:
 
-- Removing duplicate order records.
-- Filtering test records.
-- Standardizing city names.
-- Cleaning and validating timestamps.
-- Converting timestamps to Indian Standard Time (IST).
-- Handling order statuses and refund records.
-- Preparing tables for Power BI analysis.
-
-## 💡 Business Questions
-
-This project aims to answer important business questions:
-
-- How many orders were successfully delivered?
-- Which city generates the highest Net GMV?
-- What percentage of orders happen during night hours?
-- How does Night AOV compare with Day AOV?
-- Which delivery period has better contribution margins?
-- Are customers returning to place additional night orders?
-- How do refunds and delivery performance affect business profitability?
-- Does the Night Owl service show positive business impact?
+- Duplicate order identification and removal.
+- Test order filtering.
+- City name standardization.
+- Timestamp validation and IST conversion.
+- Order status handling.
+- Refund treatment.
+- Preparation of cleaned analytical data.
 
 ## 📂 Repository Structure
 
@@ -93,40 +99,67 @@ This project aims to answer important business questions:
 Zippto-Night-Owl-Analytics/
 │
 ├── README.md
+├── app.py
+├── requirements.txt
+├── orders_clean.parquet
+├── Zippto_Analysis.pbix
+├── Zippto_12_Questions_Answers_and_Queries.md
 │
-└── Zippto_Analysis.pbix
+├── M1_Data_Quality.pdf
+├── M2_Unit_Economics.pdf
+├── M3_12_Questions.pdf
+├── M4_Experiment.pdf
+├── M5_Dashboard.pdf
+├── M6_CFO_Memo.pdf
+└── M7_AI_Judgment.pdf
 ```
 
-## 🚀 How to Use This Project
+## 🚀 Run the Streamlit Dashboard Locally
 
-1. Clone or download this repository.
-2. Download the `Zippto_Analysis.pbix` file.
-3. Open Microsoft Power BI Desktop.
-4. Open the downloaded PBIX file.
-5. Explore the interactive dashboard and its visualizations.
+Clone the repository:
 
-Note: The original dataset files are not included in this repository.
+```bash
+git clone https://github.com/Swapnil112234/Zippto-Night-Owl-Analytics.git
+```
 
-## 🎓 Key Learning Outcomes
+Navigate into the project:
 
-Through this project, I developed practical experience in:
+```bash
+cd Zippto-Night-Owl-Analytics
+```
 
-- Data cleaning and transformation.
-- Data modeling and relationships.
-- DAX calculations and KPI development.
-- Interactive dashboard design.
-- Business performance analysis.
-- Translating business questions into analytical insights.
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the application:
+
+```bash
+streamlit run app.py
+```
+
+## 📈 Key Learning Outcomes
+
+- Data cleaning and preparation.
+- Exploratory data analysis.
+- Business intelligence and dashboard development.
+- Unit economics and contribution margin analysis.
+- Experiment evaluation.
+- KPI development and reporting.
+- Communicating analytical findings to business stakeholders.
 
 ## 👨‍💻 Author
 
 **Swapnil Sirsat**
 
-Aspiring Data Analyst | Power BI | SQL | Excel | Python
+Aspiring Data Analyst | Python | SQL | Power BI | Excel
 
 - GitHub: https://github.com/Swapnil112234
 - LinkedIn: https://www.linkedin.com/in/swapnil-sirsat-463614254/
 
 ---
 
-⭐ If you find this project interesting, feel free to explore the repository and share your feedback.
+*Zippto Night Owl Analytics — Turning operational data into business insights.*
+
