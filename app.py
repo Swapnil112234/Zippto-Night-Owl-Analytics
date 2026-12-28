@@ -63,7 +63,7 @@ def table(x, by):
     st.dataframe(pd.DataFrame(rows).T.style.format(FMT), width="stretch")
 
 def chart(c, height=320):
-    st.altair_chart(c.properties(height=height, background=PANEL, padding=14)
+    st.altair_chart(c.properties(height=height, background=PANEL, padding={"left": 14, "right": 14, "top": 14, "bottom": 14})
                     .configure_axis(labelColor="#fff", titleColor="#9fb0cc", gridColor="#27406b")
                     .configure_legend(labelColor="#fff", title=None, orient="top")
                     .configure_view(strokeWidth=0), width="stretch", theme=None)
