@@ -5,7 +5,7 @@
 
 An end-to-end data analytics project evaluating the financial and operational performance of Night Owl delivery for a 10-minute grocery delivery platform.
 
-**Live Dashboard:** https://zippto-night-owl-analytics.streamlit.app/
+**Live Dashboard:** https://zippto-night-owl-analytics-opib24rlgjcgxdsqt8rvf2.streamlit.app/
 
 **GitHub Repository:** https://github.com/Swapnil112234/Zippto-Night-Owl-Analytics
 
