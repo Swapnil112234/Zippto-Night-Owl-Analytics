@@ -1,162 +1,163 @@
-# Zippto Night Owl — 12 Business Questions: Answers and Queries
+# Zippto Night Owl: 12 business questions, answers and queries
 
-**Analysis basis:** original dataset supplied with the assignment. Results below use cleaned order records, IST timestamps, canonical city names, test-order exclusion, and delivered orders for business KPIs. Refund rows are linked to the original order ID (refund IDs end in `-R`) and retained as negative GMV.
+Night = 00:00 to 04:00 IST. Since launch = 28 September 2026 onwards. Queries are DuckDB SQL; run the cleaning block first.
 
-**Definitions:** Night = 00:00–03:59 IST; Day = 04:00–23:59 IST. Since launch = 28 September 2026, 00:00 IST. The source cost sheet defines net revenue as 22% of (GMV − discount) + delivery fee. Refund GMV is negative and reduces the goods-margin component.
+**Refund treatment (questions 6 and 7):** the cost sheet defines net revenue as 22% of (GMV − discount) + delivery fee and does not mention refunds, so the main figures do not deduct them. If 22% of refunded GMV is also deducted, night is −₹24.36, day ₹94.88 and Hyderabad −₹54.67. If refunds are deducted in full, night is −₹34.44 and day ₹86.76. Night orders lose money under all three.
 
-Run `zippto_12_answers.py` from a folder containing the extracted source CSV/JSON files to reproduce the calculations.
+### Cleaning block
 
-## Answer table
-
-| # | Business question | Calculated answer |
-|---:|---|---|
-| 1 | Delivered orders after cleaning, all 16 weeks | **316,981 orders** |
-| 2 | Net GMV by city since launch, ranked | **1. Bengaluru ₹32,123,771.74**; **2. Mumbai ₹29,164,027.49**; **3. Gurugram ₹17,017,372.66**; **4. Hyderabad ₹16,815,852.52** |
-| 3 | Share of since-launch orders that are night orders | **16.89%** (29,343 of 173,726) |
-| 4 | AOV since launch | **Night ₹475.08**; **Day ₹575.30** |
-| 5 | On-time percentage since launch | **Night 80.31%**; **Day 66.58%** |
-| 6 | Contribution margin per order since launch | **Night −₹24.36**; **Day ₹94.88**. Night cost includes **896 store-nights** (16 night-enabled stores × 56 calendar nights), including zero-order store-nights; total store-night cost = **₹2,060,800**. |
-| 7 | City with most negative night contribution margin per order | **Hyderabad: −₹54.67 per night order** |
-| 8 | Night repeat rate | **85.72%** (7,687 of 8,968 customers with at least one night order placed 2+ night orders) |
-| 9 | Refund rate (refunded GMV / GMV) | **Night 2.72%**; **Day 1.81%** |
-| 10 | Duplicate order rows removed | **3,702 rows** |
-| 11 | Raw rows with UTC (`Z`) timestamps | **102,224 rows** |
-| 12 | Night orders per assigned user and lift | **Free delivery: 0.7467** (15,754 / 21,098); **Control: 0.6501** (13,589 / 20,902); **lift: +14.85%**. Welch two-sample test p-value = **1.66 × 10⁻¹⁰**; approximate 95% CI for the difference in mean night orders/user = **[0.0670, 0.1262]**. |
-
-## Queries used
-
-The following are the core pandas queries used by the reproducible Python script. The script includes the full cleaning and preparation steps needed to run them.
-
-### Q1 — Delivered orders, all weeks
-```python
-q1 = delivered["order_id"].nunique()
+```sql
+-- Zippto Night Owl: cleaning and the 12 queries (DuckDB). Run from the folder holding the CSV files.
+CREATE OR REPLACE TABLE raw AS SELECT * FROM read_csv('orders.csv', header=true, all_varchar=true);
+CREATE OR REPLACE TABLE dedup AS
+SELECT * FROM raw
+QUALIFY row_number() OVER (PARTITION BY order_id ORDER BY (source_system = 'app') DESC) = 1;
+CREATE OR REPLACE TABLE clean AS
+SELECT order_id, regexp_replace(order_id, '-R$', '') AS base_id, customer_id, store_id, status,
+  CASE lower(trim(city)) WHEN 'bombay' THEN 'Mumbai' WHEN 'mumbai' THEN 'Mumbai'
+       WHEN 'bangalore' THEN 'Bengaluru' WHEN 'blr' THEN 'Bengaluru' WHEN 'bengaluru' THEN 'Bengaluru'
+       WHEN 'gurgaon' THEN 'Gurugram' WHEN 'gurugram' THEN 'Gurugram'
+       WHEN 'hyd' THEN 'Hyderabad' WHEN 'hyderabad' THEN 'Hyderabad' END AS city,
+  CASE WHEN created_at LIKE '%Z'
+       THEN strptime(created_at, '%Y-%m-%dT%H:%M:%SZ') + INTERVAL 330 MINUTE
+       ELSE strptime(created_at, '%Y-%m-%d %H:%M:%S') END AS ts,
+  CAST(gmv AS DECIMAL(12,2)) AS gmv, CAST(discount AS DECIMAL(12,2)) AS discount,
+  CAST(delivery_fee AS DECIMAL(12,2)) AS fee,
+  TRY_CAST(promised_minutes AS DOUBLE) AS promised, TRY_CAST(delivered_minutes AS DOUBLE) AS actual
+FROM dedup WHERE lower(is_test) = 'false';
+-- o: delivered orders, with any refund attached and night/day taken from the original order
+CREATE OR REPLACE TABLE o AS
+WITH r AS (SELECT base_id, -sum(gmv) AS refund FROM clean WHERE status = 'REFUNDED' GROUP BY 1)
+SELECT c.*, coalesce(r.refund, 0) AS refund, hour(c.ts) AS hr,
+  CASE WHEN hour(c.ts) < 4 THEN 'night' ELSE 'day' END AS part,
+  c.ts >= TIMESTAMP '2026-09-28' AS launched
+FROM clean c LEFT JOIN r USING (base_id) WHERE c.status = 'DELIVERED';
+CREATE OR REPLACE TABLE rider AS SELECT CAST(hour AS INT) AS hr, CAST(rider_cost_per_order AS DOUBLE) AS rc FROM read_csv('cost_rider_by_hour.csv', header=true);
+CREATE OR REPLACE TABLE stores AS SELECT * FROM read_csv('stores.csv', header=true);
+CREATE OR REPLACE TABLE exp AS SELECT * FROM read_csv('experiment_assignment.csv', header=true);
 ```
 
-### Q2 — Net GMV by city since launch
-```python
-q2 = (
-    since_launch.groupby("city")["net_gmv"].sum()
-    .sort_values(ascending=False)
-)
+### Q1. How many delivered orders are there after cleaning (all 16 weeks)?
+
+**Answer:** 316,981 delivered orders.
+
+```sql
+SELECT count(*) AS delivered_orders FROM o;
 ```
 
-### Q3 — Night order share
-```python
-q3 = (
-    since_launch["is_night"].sum()
-    / len(since_launch) * 100
-)
+### Q2. What is the net GMV (GMV minus refunds) by city since launch? Rank the cities.
+
+**Answer:** 1. Bengaluru ₹32,123,772; 2. Mumbai ₹29,164,027; 3. Gurugram ₹17,017,373; 4. Hyderabad ₹16,815,853.
+
+```sql
+SELECT city, round(sum(gmv),0) AS gmv, round(sum(refund),0) AS refunds, round(sum(gmv - refund),0) AS net_gmv
+FROM o WHERE launched GROUP BY city ORDER BY net_gmv DESC;
 ```
 
-### Q4 — AOV by night/day
-```python
-q4 = since_launch.groupby("period").agg(
-    orders=("order_id", "nunique"),
-    gmv=("gmv", "sum")
-)
-q4["aov"] = q4["gmv"] / q4["orders"]
+### Q3. What share of orders since launch are night orders (%)?
+
+**Answer:** 16.89% (29,343 of 173,726 orders).
+
+```sql
+SELECT count(*) FILTER (part='night') AS night, count(*) AS total,
+  round(100.0 * count(*) FILTER (part='night') / count(*), 2) AS night_pct FROM o WHERE launched;
 ```
 
-### Q5 — On-time percentage
-```python
-since_launch["on_time"] = (
-    since_launch["delivered_minutes"]
-    <= since_launch["promised_minutes"]
-)
-q5 = since_launch.groupby("period")["on_time"].mean() * 100
+### Q4. What is the average order value (GMV) of night orders and of day orders since launch?
+
+**Answer:** Night ₹475.08; day ₹575.30.
+
+```sql
+SELECT part, round(avg(gmv),2) AS aov FROM o WHERE launched GROUP BY part ORDER BY part DESC;
 ```
 
-### Q6 — Contribution margin per order
-```python
-since_launch["net_revenue"] = (
-    0.22 * (
-        since_launch["gmv"]
-        - since_launch["discount"]
-        + since_launch["refund_gmv"]
-    )
-    + since_launch["delivery_fee"]
-)
-since_launch["contribution_before_store_cost"] = (
-    since_launch["net_revenue"]
-    - since_launch["rider_cost"]
-    - 7.0
-)
+### Q5. What is the on-time % (delivered within the promised minutes) for night and for day orders since launch?
 
-night_cm_per_order = (
-    night_orders["contribution_before_store_cost"].sum()
-    - total_night_store_cost
-) / len(night_orders)
+**Answer:** Night 80.31%; day 66.58%.
 
-day_cm_per_order = (
-    day_orders["contribution_before_store_cost"].sum()
-) / len(day_orders)
+```sql
+SELECT part, round(100 * avg((actual <= promised)::INT), 2) AS on_time_pct, count(*) - count(actual) AS missing FROM o WHERE launched GROUP BY part ORDER BY part DESC;
 ```
 
-### Q7 — City with lowest night contribution margin/order
-```python
-q7 = night_orders.groupby("city").agg(
-    night_orders=("order_id", "nunique"),
-    contribution=("contribution_before_store_cost", "sum")
-)
-q7["store_cost"] = city_store_cost
-q7["cm_per_night_order"] = (
-    q7["contribution"] - q7["store_cost"]
-) / q7["night_orders"]
-q7 = q7.sort_values("cm_per_night_order")
+### Q6. What is the contribution margin per order for night and for day orders since launch (net revenue after discounts, minus rider cost, packaging and night store cost, including store-nights with no orders)?
+
+**Answer:** Night −₹21.52; day ₹97.17. Refunds are not deducted, following the cost sheet (if deducted: night −₹34.44, day ₹86.76).
+
+```sql
+WITH storecost AS (  -- every enabled store, every night since launch
+  SELECT city, count(*) * 2300.0 * (SELECT date_diff('day', DATE '2026-09-28', max(ts)::DATE) + 1 FROM o) AS cost
+  FROM stores WHERE night_enabled GROUP BY city),
+m AS (SELECT o.city, part, count(*) AS n,
+  sum(0.22 * (gmv - discount)::DOUBLE + fee::DOUBLE - rc - 7) AS before_store,
+  sum(refund)::DOUBLE AS refunds
+  FROM o JOIN rider USING (hr) WHERE launched GROUP BY o.city, part)
+SELECT part,
+  round((sum(before_store) - CASE WHEN part='night' THEN (SELECT sum(cost) FROM storecost) ELSE 0 END) / sum(n), 2) AS cm_per_order,
+  round((sum(before_store) - sum(refunds) - CASE WHEN part='night' THEN (SELECT sum(cost) FROM storecost) ELSE 0 END) / sum(n), 2) AS cm_if_refunds_deducted
+FROM m GROUP BY part ORDER BY part DESC;
 ```
 
-### Q8 — Night repeat rate
-```python
-night_counts = night_orders.groupby("customer_id")["order_id"].nunique()
-q8 = night_counts.ge(2).mean() * 100
+### Q7. Which city has the most negative contribution margin per night order?
+
+**Answer:** Hyderabad, −₹52.14 per night order (Gurugram −₹50.65, Mumbai −₹9.41, Bengaluru −₹1.77).
+
+```sql
+WITH storecost AS (  -- every enabled store, every night since launch
+  SELECT city, count(*) * 2300.0 * (SELECT date_diff('day', DATE '2026-09-28', max(ts)::DATE) + 1 FROM o) AS cost
+  FROM stores WHERE night_enabled GROUP BY city),
+m AS (SELECT o.city, part, count(*) AS n,
+  sum(0.22 * (gmv - discount)::DOUBLE + fee::DOUBLE - rc - 7) AS before_store,
+  sum(refund)::DOUBLE AS refunds
+  FROM o JOIN rider USING (hr) WHERE launched GROUP BY o.city, part)
+SELECT city, n, round((before_store - cost) / n, 2) AS night_cm,
+  round((before_store - refunds - cost) / n, 2) AS if_refunds_deducted
+FROM m JOIN storecost USING (city) WHERE part='night' ORDER BY night_cm;
 ```
 
-### Q9 — Refund rate by night/day
-```python
-q9 = since_launch.groupby("period").apply(
-    lambda g: abs(g["refund_gmv"].sum()) / g["gmv"].sum() * 100,
-    include_groups=False
-)
+### Q8. What is the night repeat rate: of customers with at least one night order since launch, what % placed 2 or more?
+
+**Answer:** 85.72% (7,687 of 8,968 night customers).
+
+```sql
+WITH c AS (SELECT customer_id, count(*) AS n FROM o WHERE launched AND part='night' GROUP BY 1)
+SELECT count(*) FILTER (n >= 2) AS repeaters, count(*) AS night_customers,
+  round(100.0 * count(*) FILTER (n >= 2) / count(*), 2) AS repeat_pct FROM c;
 ```
 
-### Q10 — Duplicate rows removed
-```python
-q10 = orders_raw["order_id"].duplicated().sum()
+### Q9. What is the refund rate (refunded GMV as % of GMV) for night and for day orders since launch?
+
+**Answer:** Night 2.72%; day 1.81%.
+
+```sql
+SELECT part, round(sum(refund),0) AS refunded, round(sum(gmv),0) AS gmv,
+  round(100.0 * sum(refund) / sum(gmv), 2) AS refund_pct FROM o WHERE launched GROUP BY part ORDER BY part DESC;
 ```
 
-### Q11 — Raw UTC timestamp rows
-```python
-q11 = orders_raw["created_at"].astype(str).str.endswith("Z").sum()
+### Q10. How many duplicate order rows did you remove?
+
+**Answer:** 3,702 duplicate rows.
+
+```sql
+SELECT (SELECT count(*) FROM raw) - (SELECT count(*) FROM dedup) AS duplicate_rows_removed;
 ```
 
-### Q12 — Experiment night orders per assigned user and lift
-```python
-experiment_users = assignment.merge(
-    night_orders.groupby("customer_id")["order_id"].nunique()
-    .rename("night_orders"),
-    on="customer_id", how="left"
-)
-experiment_users["night_orders"] = (
-    experiment_users["night_orders"].fillna(0)
-)
-q12 = experiment_users.groupby("experiment_group").agg(
-    assigned_users=("customer_id", "nunique"),
-    night_orders=("night_orders", "sum")
-)
-q12["night_orders_per_assigned_user"] = (
-    q12["night_orders"] / q12["assigned_users"]
-)
-lift_pct = (
-    q12.loc["free_delivery", "night_orders_per_assigned_user"]
-    / q12.loc["control", "night_orders_per_assigned_user"] - 1
-) * 100
+### Q11. How many raw rows have timestamps stamped in UTC?
+
+**Answer:** 102,224 raw rows (all from legacy_pos).
+
+```sql
+SELECT count(*) AS utc_rows FROM raw WHERE created_at LIKE '%Z';
 ```
 
-## Interpretation and caveats
+### Q12. Experiment: how many night orders per assigned user did the free-delivery group and the control group place since launch, and what is the % lift?
 
-- The night contribution margin is negative after allocating the full night store cost across all night orders, including store-nights with no orders. Day contribution margin is positive.
-- Hyderabad has the lowest city-level night contribution margin per order after allocating its night-enabled store costs.
-- The free-delivery group has a higher average number of night orders per assigned user in this dataset. The reported Welch test compares user-level night-order counts; it does **not** by itself complete the assignment's full experiment readout. The report still needs balance/randomization checks, conversion, frequency, AOV and margin comparisons, plus week-by-week novelty analysis.
-- The duplicate count is calculated as repeated `order_id` rows beyond the first. Duplicate resolution prefers `app` over `legacy_pos`.
-- UTC timestamp count is measured on raw rows before deduplication.
-- This file is the answer-and-query artifact. The full script contains the preprocessing and calculation logic; include it in the public repository alongside the notebook/report.
+**Answer:** Free delivery 0.7467 (15,754 / 21,098); control 0.6501 (13,589 / 20,902); lift 14.85%.
+
+```sql
+WITH n AS (SELECT customer_id, count(*) AS k FROM o WHERE launched AND part='night' GROUP BY 1),
+g AS (SELECT experiment_group, count(*) AS users, sum(coalesce(k,0)) AS night_orders,
+        sum(coalesce(k,0)) * 1.0 / count(*) AS per_user
+      FROM exp LEFT JOIN n USING (customer_id) GROUP BY 1)
+SELECT *, round(100 * (per_user / (SELECT per_user FROM g WHERE experiment_group='control') - 1), 2) AS lift_pct
+FROM g ORDER BY experiment_group DESC;
+```
